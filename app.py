@@ -254,7 +254,7 @@ def call_openai(prompt: str, api_key: str) -> Dict[str, Any]:
     """
     Call OpenAI API and parse JSON response. Raises exception on failure.
     """
-    client = OpenAI(api_key=api_key)
+    client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
     response = client.chat.completions.create(
         model=OPENAI_MODEL,
         messages=[
