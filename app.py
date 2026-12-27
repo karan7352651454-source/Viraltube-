@@ -29,14 +29,10 @@ TONE_OPTIONS = [
 # =============================================================================
 
 def extract_video_id(url: str) -> Optional[str]:
-    """
-    Extract the 11-character YouTube video ID from various URL formats.
-    Supports: youtube.com/watch?v=, youtu.be/, youtube.com/embed/, youtube.com/v/
-    Returns None if no valid ID found.
-    """
+    """Extract the 11-character YouTube video ID from various URL formats."""
     patterns = [
-    r"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/v/|youtube\.com/shorts/)([a-zA-Z0-9_-]{11})",
-        r"^([a-zA-Z0-9_-]{11})$",  # Raw ID
+        r"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/v/|youtube\.com/shorts/)([a-zA-Z0-9_-]{11})",
+        r"^([a-zA-Z0-9_-]{11})$",
     ]
     for pattern in patterns:
         match = re.search(pattern, url.strip())
@@ -46,10 +42,7 @@ def extract_video_id(url: str) -> Optional[str]:
 
 
 def fetch_youtube_video_details(video_id: str, api_key: str) -> Dict[str, Any]:
-    """
-    Fetch basic video metadata (title, description, statistics) using YouTube Data API v3.
-    Works for public and unlisted videos. Raises exception on failure.
-    """
+    """Fetch basic video metadata using YouTube Data API v3."""
     params = {
         "part": "snippet,statistics,contentDetails",
         "id": video_id,
@@ -80,17 +73,10 @@ def fetch_youtube_video_details(video_id: str, api_key: str) -> Dict[str, Any]:
 
 
 def fetch_transcript(video_id: str) -> Optional[str]:
-    """
-    Attempt to fetch the transcript using youtube-transcript-api.
-    Returns None if transcripts are disabled or unavailable.
-    Note: This library can be blocked on cloud IPs; see requirements.txt for alternatives.
-    """
+    """Attempt to fetch the transcript using youtube-transcript-api."""
     try:
         from youtube_transcript_api import YouTubeTranscriptApi
-
         transcript_list = YouTubeTranscriptApi.list_transcripts(video_id)
-
-        # Prefer manually created English transcript; fall back to auto-generated
         transcript = None
         for t in transcript_list:
             if t.language_code == "en" and not t.is_generated:
@@ -102,33 +88,23 @@ def fetch_transcript(video_id: str) -> Optional[str]:
                     transcript = t
                     break
         if transcript is None:
-            # Take first available language
             transcript = next(iter(transcript_list), None)
-
         if transcript is None:
             return None
-
         entries = transcript.fetch()
         full_text = " ".join(entry["text"] for entry in entries)
-        return full_text[:12000]  # Cap length for AI context window
-
+        return full_text[:12000]
     except Exception:
-        # Transcripts disabled, video private, library blocked, etc.
         return None
 
 
-def search_similar_videos(
-    query: str, api_key: str, max_results: int = 8
-) -> List[Dict[str, Any]]:
-    """
-    Search YouTube for high-performing videos matching the query.
-    Returns list of dicts with title, view_count, video_id, channel.
-    """
+def search_similar_videos(query: str, api_key: str, max_results: int = 8) -> List[Dict[str, Any]]:
+    """Search YouTube for high-performing videos matching the query."""
     params = {
         "part": "snippet",
         "q": query,
         "type": "video",
-        "order": "viewCount",  # High-performing videos first
+        "order": "viewCount",
         "maxResults": max_results,
         "key": api_key,
     }
@@ -140,7 +116,6 @@ def search_similar_videos(
     if not video_ids:
         return []
 
-    # Fetch statistics for those videos
     stats_params = {
         "part": "statistics,snippet",
         "id": ",".join(video_ids),
@@ -166,45 +141,25 @@ def search_similar_videos(
     return results[:max_results]
 
 
-def build_ai_prompt(
-    video_details: Dict[str, Any],
-    transcript: Optional[str],
-    similar_videos: List[Dict[str, Any]],
-    tone: str,
-) -> str:
-    """
-    Construct a high-quality prompt for the AI model.
-    Includes video metadata, transcript excerpt (if available), and competitor intel.
-    """
+def build_ai_prompt(video_details, transcript, similar_videos, tone):
+    """Construct a high-quality prompt for the AI model."""
     title = video_details["title"]
     description = video_details["description"][:2000] if video_details["description"] else "(no description)"
     channel = video_details["channel_title"]
     views = video_details["view_count"]
 
-    transcript_section = ""
     if transcript:
-        transcript_section = f"""
-VIDEO TRANSCRIPT (excerpt):
-{transcript[:6000]}
-"""
+        transcript_section = f"VIDEO TRANSCRIPT (excerpt):\n{transcript[:6000]}"
     else:
-        transcript_section = """
-VIDEO TRANSCRIPT: Not available (transcripts disabled or no captions).
-Use the title and description to infer the content topic and angle.
-"""
+        transcript_section = "VIDEO TRANSCRIPT: Not available. Use title and description to infer content."
 
-    competitors_section = ""
     if similar_videos:
-        lines = []
-        for v in similar_videos[:6]:
-            lines.append(f"- \"{v['title']}\" by {v['channel']} ({v['views']:,} views)")
-        competitors_section = "TOP PERFORMING SIMILAR VIDEOS IN THIS NICHE:\n" + "\n".join(lines)
+        lines = [f'- "{v["title"]}" by {v["channel"]} ({v["views"]:,} views)' for v in similar_videos[:6]]
+        competitors_section = "TOP PERFORMING SIMILAR VIDEOS:\n" + "\n".join(lines)
     else:
         competitors_section = "No competitor data available."
 
-    prompt = f"""You are an elite YouTube growth strategist and SEO copywriter. You have helped channels grow from zero to millions of subscribers. Your specialty is crafting titles that get clicks without being deceptive, and descriptions that rank in YouTube search while converting viewers.
-
-Analyze the following video and generate optimized metadata.
+    prompt = f"""You are an elite YouTube growth strategist and SEO copywriter.
 
 === VIDEO BEING ANALYZED ===
 Title: {title}
@@ -217,61 +172,46 @@ Description (excerpt): {description}
 {competitors_section}
 
 === TONE REQUESTED: {tone} ===
-Adapt all titles and copy to match this tone. For "Clickbait", use curiosity gaps, numbers, and emotional triggers while remaining truthful. For "Professional", use authoritative, benefit-driven language. For "Educational", emphasize learning outcomes and clarity. For "Storytelling", use narrative hooks and personal transformation angles.
+Adapt all titles and copy to match this tone.
 
-=== OUTPUT REQUIRED (respond in valid JSON only, no markdown) ===
-
+=== OUTPUT REQUIRED (respond in valid JSON only) ===
 {{
-  "titles": [
-    "Title 1 (under 70 chars, optimized for CTR)",
-    "Title 2",
-    "Title 3",
-    "Title 4",
-    "Title 5",
-    "Title 6",
-    "Title 7"
-  ],
-  "description": "A complete YouTube description. Include:\\n- A compelling 2-3 sentence hook in the first 150 chars (shown in search)\\n- Timestamps section (use 00:00 format; if exact timestamps unavailable, create plausible chapter markers based on the content)\\n- 3-5 relevant hashtags at the bottom\\n- Placeholders for links: [YOUR_LINK_HERE]\\n- A call to action (subscribe, comment, etc.)\\n\\nMake it 200-400 words.",
-  "tags": [
-    "tag1",
-    "tag2",
-    "...up to 20 high-search-volume tags, comma-separated, no # symbol"
-  ],
-  "analysis": "A 3-5 sentence explanation of WHY these titles and description will outperform the original. Reference specific patterns: curiosity gaps, keyword placement, emotional triggers, competitor gaps, or SEO improvements. Be specific and actionable."
+  "titles": ["Title 1", "Title 2", "Title 3", "Title 4", "Title 5", "Title 6", "Title 7"],
+  "description": "Complete YouTube description with timestamps, hashtags, link placeholders, CTA. 200-400 words.",
+  "tags": ["tag1", "tag2", "... up to 20 tags, no # symbol"],
+  "analysis": "3-5 sentences explaining WHY these titles and description will outperform the original."
 }}
 
 CRITICAL RULES:
-- Titles MUST be under 70 characters (YouTube truncates beyond that).
-- Titles must NOT be misleading or clickbait that violates YouTube policy.
-- Tags must be actual search terms people type, not generic words.
-- Description must include timestamps even if approximated (use logical chapter breaks).
-- Output ONLY valid JSON. No preamble, no markdown fences, no extra text.
+- Titles MUST be under 70 characters.
+- Titles must NOT be misleading.
+- Tags must be actual search terms.
+- Description must include timestamps.
+- Output ONLY valid JSON. No markdown, no extra text.
 """
     return prompt
 
 
 def call_openai(prompt: str, api_key: str) -> Dict[str, Any]:
-    """
-    Call OpenAI API and parse JSON response. Raises exception on failure.
-    """
+    """Call OpenRouter/OpenAI-compatible API and parse JSON response."""
     client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
     response = client.chat.completions.create(
         model=OPENAI_MODEL,
         messages=[
             {
                 "role": "system",
-                "content": "You are a YouTube SEO expert. You always respond with valid JSON only. No markdown, no explanations, just the JSON object.",
+                "content": "You are a YouTube SEO expert. You always respond with valid JSON only.",
             },
             {"role": "user", "content": prompt},
         ],
         temperature=0.8,
         max_tokens=2500,
     )
-    content = (response.choices[0].message.content or "").strip()
-if not content:
-    raise ValueError("AI returned empty response — try again or switch model")
 
-    # Clean common markdown artifacts if present
+    content = (response.choices[0].message.content or "").strip()
+    if not content:
+        raise ValueError("AI returned empty response — try again or switch model")
+
     content = re.sub(r"^```json\s*", "", content)
     content = re.sub(r"^```\s*", "", content)
     content = re.sub(r"\s*```$", "", content)
@@ -292,7 +232,6 @@ st.set_page_config(
     layout="wide",
 )
 
-# --- Sidebar: API Keys ---
 with st.sidebar:
     st.header("🔑 API Keys")
     st.caption("Keys are stored only in this session and never logged.")
@@ -316,15 +255,12 @@ with st.sidebar:
         """
         **Quick Setup:**
         1. [Google Cloud Console](https://console.cloud.google.com) → Enable YouTube Data API v3 → Create API Key
-        2. [OpenAI Platform](https://platform.openai.com/api-keys) → Create secret key (requires $5 credit)
+        2. [OpenRouter](https://openrouter.ai/keys) → Create API Key
         """
     )
 
-# --- Main UI ---
 st.title("🚀 ViralTube Optimizer")
-st.markdown(
-    "Paste a YouTube link. Get viral titles, an optimized description, tags, and a strategic analysis — powered by AI + competitor research."
-)
+st.markdown("Paste a YouTube link. Get viral titles, an optimized description, tags, and a strategic analysis — powered by AI + competitor research.")
 
 col1, col2 = st.columns([3, 1])
 with col1:
@@ -338,14 +274,12 @@ with col2:
 
 analyze_clicked = st.button("🔍 Analyze & Generate", type="primary", use_container_width=True)
 
-# --- Processing ---
 if analyze_clicked:
-    # Validation
     if not youtube_api_key:
         st.error("❌ YouTube API key is required. Add it in the sidebar.")
         st.stop()
     if not openai_api_key:
-        st.error("❌ OpenAI API key is required. Add it in the sidebar.")
+        st.error("❌ OpenAI/OpenRouter API key is required. Add it in the sidebar.")
         st.stop()
     if not video_url.strip():
         st.error("❌ Please enter a YouTube URL.")
@@ -356,7 +290,6 @@ if analyze_clicked:
         st.error("❌ Could not extract a valid video ID from that URL. Check the link and try again.")
         st.stop()
 
-    # Step 1: Fetch video details
     with st.status("Fetching video details...", expanded=True) as status:
         try:
             video_details = fetch_youtube_video_details(video_id, youtube_api_key)
@@ -366,31 +299,26 @@ if analyze_clicked:
             st.error(f"❌ YouTube API error: {e}")
             st.stop()
 
-        # Step 2: Fetch transcript
         st.write("📝 Fetching transcript...")
         transcript = fetch_transcript(video_id)
         if transcript:
             st.write(f"✅ Transcript available ({len(transcript):,} characters)")
         else:
-            st.write("⚠️ No transcript available — proceeding with title/description analysis only")
+            st.write("⚠️ No transcript available")
 
-        # Step 3: Search similar videos
         st.write("🔎 Searching for high-performing similar videos...")
         try:
-            similar_videos = search_similar_videos(
-                video_details["title"], youtube_api_key
-            )
+            similar_videos = search_similar_videos(video_details["title"], youtube_api_key)
             if similar_videos:
                 st.write(f"✅ Found {len(similar_videos)} competitor videos")
             else:
-                st.write("⚠️ No similar videos found — generating from content analysis alone")
+                st.write("⚠️ No similar videos found")
         except Exception as e:
             similar_videos = []
             st.write(f"⚠️ Competitor search failed: {e}")
 
         status.update(label="Video data collected", state="complete")
 
-    # Step 4: AI generation
     with st.status("Generating viral content with AI...", expanded=True) as status:
         try:
             prompt = build_ai_prompt(video_details, transcript, similar_videos, tone)
@@ -403,10 +331,8 @@ if analyze_clicked:
             st.error(f"❌ OpenAI error: {e}")
             st.stop()
 
-    # --- Results Display ---
     st.success("✅ Analysis complete! Here are your optimized assets.")
 
-    # Titles section
     with st.expander("📌 Viral Titles (5-7 options)", expanded=True):
         titles = result.get("titles", [])
         if titles:
@@ -415,32 +341,27 @@ if analyze_clicked:
                 with col_a:
                     st.markdown(f"**{i}.** {title}")
                 with col_b:
-                    # Streamlit doesn't have a native copy button; use code block workaround
                     st.code(title, language=None)
-            st.caption("💡 Tip: Click the copy icon on any code block above to copy that title.")
+            st.caption("💡 Click the copy icon on any code block to copy.")
         else:
             st.warning("No titles were generated.")
 
-    # Description section
     with st.expander("📝 Optimized Description", expanded=True):
         description = result.get("description", "")
         if description:
             st.code(description, language=None)
-            st.caption("💡 Click the copy icon in the top-right of the code block to copy the full description.")
         else:
             st.warning("No description was generated.")
 
-    # Tags section
     with st.expander("🏷️ High-Search-Volume Tags (15-25)", expanded=True):
         tags = result.get("tags", [])
         if tags:
             tags_string = ", ".join(tags)
             st.code(tags_string, language=None)
-            st.caption(f"📊 {len(tags)} tags generated. Copy the comma-separated list above.")
+            st.caption(f"📊 {len(tags)} tags generated.")
         else:
             st.warning("No tags were generated.")
 
-    # Analysis section
     with st.expander("📊 Why This Will Perform Better", expanded=True):
         analysis = result.get("analysis", "")
         if analysis:
@@ -448,17 +369,10 @@ if analyze_clicked:
         else:
             st.warning("No analysis was generated.")
 
-    # Competitor reference (collapsible, collapsed by default)
     if similar_videos:
-        with st.expander("🔎 Competitor Videos Referenced (collapsed)", expanded=False):
+        with st.expander("🔎 Competitor Videos Referenced", expanded=False):
             for v in similar_videos:
                 st.markdown(f"- **{v['title']}** — {v['channel']} ({v['views']:,} views)")
 
-
-# =============================================================================
-# FOOTER
-# =============================================================================
 st.divider()
-st.caption(
-    "ViralTube Optimizer • AI-generated metadata should be reviewed for accuracy and policy compliance before publishing."
-)
+st.caption("ViralTube Optimizer • AI-generated metadata should be reviewed for accuracy before publishing.")
