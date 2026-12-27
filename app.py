@@ -15,7 +15,7 @@ from openai import OpenAI
 # =============================================================================
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
-OPENAI_MODEL = "deepseek-chat"  # Fast & cost-effective; swap to "gpt-4o" for higher quality
+OPENAI_MODEL = "deepseek/deepseek-chat:free"
 
 TONE_OPTIONS = [
     "Clickbait",
@@ -254,7 +254,7 @@ def call_openai(prompt: str, api_key: str) -> Dict[str, Any]:
     """
     Call OpenAI API and parse JSON response. Raises exception on failure.
     """
-    client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
+    client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
     response = client.chat.completions.create(
         model=OPENAI_MODEL,
         messages=[
