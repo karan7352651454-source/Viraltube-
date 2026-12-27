@@ -15,7 +15,7 @@ from openai import OpenAI
 # =============================================================================
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
-OPENAI_MODEL = "openrouter/free"
+OPENAI_MODEL = "qwen/qwen-2.5-72b-instruct:free"
 
 TONE_OPTIONS = [
     "Clickbait",
