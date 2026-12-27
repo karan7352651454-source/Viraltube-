@@ -15,7 +15,7 @@ from openai import OpenAI
 # =============================================================================
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
-OPENAI_MODEL = "openrouter/free"
+OPENAI_MODEL = "google/gemma-3-27b-it:free"
 
 TONE_OPTIONS = [
     "Clickbait",
@@ -35,7 +35,7 @@ def extract_video_id(url: str) -> Optional[str]:
     Returns None if no valid ID found.
     """
     patterns = [
-        r"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/v/)([a-zA-Z0-9_-]{11})",
+        r"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/v/|youtube\.com/shorts/)([a-zA-Z0-9_-]{11})",
         r"^([a-zA-Z0-9_-]{11})$",  # Raw ID
     ]
     for pattern in patterns:
@@ -267,7 +267,9 @@ def call_openai(prompt: str, api_key: str) -> Dict[str, Any]:
         temperature=0.8,
         max_tokens=2500,
     )
-    content = response.choices[0].message.content.strip()
+    content = (response.choices[0].message.content or "").strip()
+if not content:
+    raise ValueError("AI returned empty response — try again or switch model")
 
     # Clean common markdown artifacts if present
     content = re.sub(r"^```json\s*", "", content)
