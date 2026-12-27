@@ -15,7 +15,7 @@ from openai import OpenAI
 # =============================================================================
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
-OPENAI_MODEL = "qwen/qwen-2.5-72b-instruct:free"
+OPENAI_MODEL = "mistralai/mistral-small-3.1-24b-instruct:free"
 
 TONE_OPTIONS = [
     "Clickbait",
