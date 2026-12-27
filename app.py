@@ -35,7 +35,7 @@ def extract_video_id(url: str) -> Optional[str]:
     Returns None if no valid ID found.
     """
     patterns = [
-        r"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/v/|youtube\.com/shorts/)([a-zA-Z0-9_-]{11})",
+    r"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/v/|youtube\.com/shorts/)([a-zA-Z0-9_-]{11})",
         r"^([a-zA-Z0-9_-]{11})$",  # Raw ID
     ]
     for pattern in patterns:
