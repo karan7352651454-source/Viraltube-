@@ -15,7 +15,7 @@ from openai import OpenAI
 # =============================================================================
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
-OPENAI_MODEL = "deepseek/deepseek-chat:free"
+OPENAI_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
 
 TONE_OPTIONS = [
     "Clickbait",
