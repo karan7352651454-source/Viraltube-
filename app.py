@@ -15,7 +15,7 @@ from openai import OpenAI
 # =============================================================================
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
-OPENAI_MODEL = "mistralai/mistral-small-3.1-24b-instruct:free"
+OPENAI_MODEL = "glm5.3-flash"
 
 TONE_OPTIONS = [
     "Clickbait",
@@ -194,7 +194,7 @@ CRITICAL RULES:
 
 def call_openai(prompt: str, api_key: str) -> Dict[str, Any]:
     """Call OpenRouter/OpenAI-compatible API and parse JSON response."""
-    client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
+    client = OpenAI(api_key=api_key, base_url="https://api.sarvam.ai/v2")
     response = client.chat.completions.create(
         model=OPENAI_MODEL,
         messages=[
