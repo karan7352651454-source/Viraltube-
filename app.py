@@ -15,7 +15,7 @@ from openai import OpenAI
 # =============================================================================
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
-OPENAI_MODEL = "gpt-4o-mini"  # Fast & cost-effective; swap to "gpt-4o" for higher quality
+OPENAI_MODEL = "deepseek-chat"  # Fast & cost-effective; swap to "gpt-4o" for higher quality
 
 TONE_OPTIONS = [
     "Clickbait",
